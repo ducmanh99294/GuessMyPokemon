@@ -19,6 +19,7 @@ const pokemonMetadataCache = require("../cache/pokemonMetadataCache");
 const pokemonFilterService = require("../services/pokemonFilterService");
 const leaderboard = require("./leaderboard");
 const dailyPlays = require("./dailyPlays");
+const { isParadox, regionalRegion, isUltraBeast, isGigantamax } = require("../data/pokemonGroups");
 
 const MAX_QUESTIONS = 20;
 const BASE_SCORE = 1000;
@@ -29,10 +30,18 @@ const MIN_SCORE = 100;
 // Filter shape shared with the PvP FilterPanel so the same component
 // can be reused on the Daily Challenge page.
 const DEFAULT_SOLO_FILTERS = {
+    name: "",
     type: [],
     generation: [],
     legendary: null,
     mythical: null,
+    paradox: null,
+    regional: null,
+    baby: null,
+    ultraBeast: null,
+    gigantamax: null,
+    excludeType: [],
+    excludeGeneration: [],
     hasEvolution: null,
     mega: null,
     evolutionForms: null,
@@ -40,6 +49,10 @@ const DEFAULT_SOLO_FILTERS = {
     noEffect: [],
     notEffect: [],
     superEffect: [],
+    excludeEffective: [],
+    excludeNoEffect: [],
+    excludeNotEffect: [],
+    excludeSuperEffect: [],
 };
 
 const VALID_SOLO_FILTER_KEYS = Object.keys(DEFAULT_SOLO_FILTERS);
@@ -140,6 +153,41 @@ const QUESTION_DEFINITIONS = [
         check: (m) => STARTER_IDS.includes(m.id),
         keywords: ["starter", "khởi đầu", "khoi dau", "ban đầu", "ban dau", "partner pokemon"],
     },
+    {
+        key: "paradox",
+        label: "Is it a Paradox Pokémon?",
+        // Paradox = the 22 Ancient/Future Pokémon from Gen 9
+        // (incl. Koraidon/Miraidon), identified by National Dex number.
+        check: (m) => isParadox(m.id),
+        keywords: ["paradox", "nghịch lý", "nghich ly"],
+    },
+    {
+        key: "regional",
+        label: "Is it a regional form?",
+        // value: null = any regional form; "alola" | "galar" |
+        // "hisui" | "paldea" = that specific region.
+        check: (m, value) => {
+            const region = regionalRegion(m.name);
+            return value ? region === value : region !== null;
+        },
+        keywords: [
+            "regional", "vùng miền", "vung mien",
+            "alolan", "alola", "galarian", "galar",
+            "hisuian", "hisui", "paldean", "paldea",
+        ],
+    },
+    {
+        key: "ultra_beast",
+        label: "Is it an Ultra Beast?",
+        check: (m) => isUltraBeast(m.id),
+        keywords: ["ultra beast", "ultrabeast", "siêu thú", "sieu thu"],
+    },
+    {
+        key: "gigantamax",
+        label: "Is it a Gigantamax form?",
+        check: (m) => isGigantamax(m.name),
+        keywords: ["gigantamax", "gmax"],
+    },
 ];
 
 function getDefinition(questionKey) {
@@ -194,7 +242,7 @@ const EFFECTIVENESS_QUESTIONS = [
     {
         key: "weak_to",
         label: "Is it weak to {value} type?",
-        signals: ["weak to", "weak", "weakness", "yeu", "2x", "x2", "super effective", "supereffective", "sieu hieu qua"],
+        signals: ["weak to", "weak", "weakness", "yeu", "2x", "x2", "super effective", "supereffective", "sieu hieu qua", "effective with", "effective against"],
         // X-type moves deal 2x or more damage to it
         check: (eff) => !!eff && eff.multiplier >= 2,
     },
@@ -433,14 +481,15 @@ function interpretEffectiveness(normText, rawText) {
         return { key, value: type };
     }
 
-    for (const eq of EFFECTIVENESS_QUESTIONS) {
-        const signal = eq.signals.find((kw) =>
-            padded.includes(` ${kw} `)
-        );
+    // Longest signal wins, so "not very effective with fire" is
+    // resists (not weak_to via the shorter "effective with").
+    const signalMatches = EFFECTIVENESS_QUESTIONS.flatMap((eq) =>
+        eq.signals
+            .filter((kw) => padded.includes(` ${kw} `))
+            .map((signal) => ({ eq, signal }))
+    ).sort((a, b) => b.signal.length - a.signal.length);
 
-        if (!signal) {
-            continue;
-        }
+    for (const { eq, signal } of signalMatches) {
 
         // Strip the signal phrase before extracting the type, so effect
         // vocabulary can't be mistaken for the type name
@@ -463,8 +512,10 @@ function interpretEffectiveness(normText, rawText) {
     return null;
 }
 
-// Understand a free-text question -> { key, value } or null (not understood)
-function interpretQuestion(questionText) {
+// Understand ONE free-text question -> { key, value } or null (not understood)
+// Compound AND/OR questions are split by interpretQuestion below and
+// each part is understood through this function.
+function interpretSingleQuestion(questionText) {
     // Dash range ("gen 1-5", "gen 1 - 5"): detect on the RAW text
     // because normalizeText strips dashes into spaces.
     const dashRange = String(questionText || "").match(
@@ -556,6 +607,21 @@ function interpretQuestion(questionText) {
 
     let value = null;
 
+    // Regional form: a named region narrows the question
+    // ("is it alolan?" -> only Alolan forms, not any regional form).
+    if (best.def.key === "regional") {
+        const regionWords = [
+            ["alolan", "alola"], ["alola", "alola"],
+            ["galarian", "galar"], ["galar", "galar"],
+            ["hisuian", "hisui"], ["hisui", "hisui"],
+            ["paldean", "paldea"], ["paldea", "paldea"],
+        ];
+        const found = regionWords.find(([word]) =>
+            padded.includes(` ${word} `)
+        );
+        value = found ? found[1] : null;
+    }
+
     if (best.def.needsValue) {
         if (best.def.valueKind === "type") {
             value = extractType(norm);
@@ -594,6 +660,144 @@ function interpretQuestion(questionText) {
     }
 
     return { key: best.def.key, value };
+}
+
+// -----------------------------------------------------
+// COMPOUND QUESTIONS (AND / OR)
+//
+// "is it type electric or water?"  -> Yes if EITHER type matches
+// "is it electric and flying?"     -> Yes only if BOTH match
+// "hệ điện hoặc nước", "legendary or mythical",
+// "weak to fire or ice", "gen 1 or gen 2", "gen 1 or 2" ...
+//
+// AND binds tighter than OR: "a and b or c" = "(a and b) or c".
+// If any part cannot be understood, the whole question falls back
+// to the single-question interpreter (so "có hệ điện hay không"
+// still works as a plain electric question).
+// -----------------------------------------------------
+const EFFECTIVENESS_KEYS = ["weak_to", "resists", "immune_to", "normal_vs"];
+
+// Evaluate a compound structure { groups: [[part, ...], ...] }:
+// groups are OR-ed, parts inside a group are AND-ed.
+function evalCompound(compound, pokemon) {
+    const groups = compound?.groups || [];
+    return groups.some((group) =>
+        group.every((part) => {
+            const def = getDefinition(part.key);
+            if (!def) return true;
+            try {
+                return !!def.check(pokemon, part.value);
+            } catch {
+                return true;
+            }
+        })
+    );
+}
+
+function interpretQuestion(questionText) {
+    const text = String(questionText || "");
+    const norm = normalizeText(text);
+
+    // "between gen 2 and 5" is a generation range, not an AND question
+    const hasOr = /\s(or|hoac|hay)\s/.test(` ${norm} `);
+    if (!hasOr && /\bbetween\b/.test(norm)) {
+        return interpretSingleQuestion(text);
+    }
+
+    const orParts = text.split(/\s+(?:or|hoặc|hoac|hay)\s+/i);
+    const groupsRaw = orParts.map((part) =>
+        part.split(/\s+(?:and|và|va)\s+/i)
+    );
+    const totalParts = groupsRaw.reduce((n, g) => n + g.length, 0);
+
+    if (totalParts < 2 || totalParts > 6) {
+        return interpretSingleQuestion(text);
+    }
+
+    const groups = [];
+    let prevPart = null;
+
+    for (const groupRaw of groupsRaw) {
+        const group = [];
+
+        for (const segmentRaw of groupRaw) {
+            const segment = segmentRaw.trim();
+            let part = interpretSingleQuestion(segment);
+
+            if (!part || part.missingValue) {
+                // Shorthand inheritance: "gen 1 or 2" -> gen 2
+                const digit = segment.match(/^([1-9])\??$/);
+                if (
+                    digit &&
+                    prevPart &&
+                    (prevPart.key === "generation" ||
+                        prevPart.key === "generation_range")
+                ) {
+                    part = { key: "generation", value: Number(digit[1]) };
+                } else {
+                    // One part not understood -> not a compound question
+                    return interpretSingleQuestion(text);
+                }
+            }
+
+            // Shorthand inheritance: "weak to fire or ice" -> weak to ice
+            // (a bare type after an effectiveness part keeps the effect)
+            if (
+                part.key.startsWith("type_") &&
+                prevPart &&
+                EFFECTIVENESS_KEYS.includes(prevPart.key)
+            ) {
+                part = {
+                    key: prevPart.key,
+                    value: part.key.replace("type_", ""),
+                };
+            }
+
+            group.push({ key: part.key, value: part.value ?? null });
+            prevPart = group[group.length - 1];
+        }
+
+        groups.push(group);
+    }
+
+    // Drop duplicate parts inside a group ("electric or electric")
+    for (const group of groups) {
+        const seen = new Set();
+        for (let i = group.length - 1; i >= 0; i--) {
+            const id = `${group[i].key}:${JSON.stringify(group[i].value)}`;
+            if (seen.has(id)) group.splice(i, 1);
+            seen.add(id);
+        }
+    }
+
+    const flat = groups.flat();
+    if (flat.length < 2) {
+        return interpretSingleQuestion(text);
+    }
+
+    return { key: "compound", value: { groups } };
+}
+
+// Build the synthetic definition for a compound question so it flows
+// through answerWithDefinition like any normal question.
+function compoundDefinition(compound) {
+    const groupLabels = compound.groups.map((group) => {
+        const labels = group.map((part) => {
+            const def = getDefinition(part.key);
+            return def
+                ? formatLabel(def, part.value).replace(/\?$/, "")
+                : part.key;
+        });
+        return labels.length > 1
+            ? `(${labels.join(" AND ")})`
+            : labels[0];
+    });
+
+    return {
+        key: "compound",
+        label: `${groupLabels.join(" OR ")}?`,
+        check: (m) => evalCompound(compound, m),
+    };
 }
 
 // Calendar-day key, e.g. "2026-10-4" (server local time).
@@ -661,6 +865,17 @@ function findSecret(game) {
 // automatically (types, dual, generation, range, legendary,
 // effectiveness, starter, ...).
 function deductionMatches(pokemon, h) {
+    // Compound AND/OR question: re-evaluate its parts against the
+    // candidate and keep it only if that matches the Yes/No answer.
+    if (h.key === "compound") {
+        try {
+            const matches = evalCompound(h.questionValue, pokemon);
+            return h.answer ? matches : !matches;
+        } catch {
+            return true;
+        }
+    }
+
     const def = getDefinition(h.key);
 
     if (!def) {
@@ -871,7 +1086,8 @@ async function askFreeText(playerId, questionText) {
             message:
                 "I didn't understand that question. Try asking about type (fire, water...), " +
                 "weakness (\"weak to fire\"), generation (\"gen 3\", \"gen 1-5\", \"from gen 2 to 5\"), " +
-                "starter, evolution, legendary... or click a suggestion below.",
+                "starter, paradox, evolution, legendary, or combine with AND/OR " +
+                "(\"electric or water\")... or click a suggestion below.",
         };
     }
 
@@ -886,7 +1102,10 @@ async function askFreeText(playerId, questionText) {
         return { understood: false, message };
     }
 
-    const def = getDefinition(interpreted.key);
+    const def =
+        interpreted.key === "compound"
+            ? compoundDefinition(interpreted.value)
+            : getDefinition(interpreted.key);
 
     if (!def) {
         return {
@@ -915,6 +1134,16 @@ async function askFreeText(playerId, questionText) {
 function formatLabel(def, value) {
     if (def.key === "generation_range" && value) {
         return `Is it from generation ${value.from} to ${value.to}?`;
+    }
+
+    if (def.key === "regional" && value) {
+        const regionLabel = {
+            alola: "Alolan",
+            galar: "Galarian",
+            hisui: "Hisuian",
+            paldea: "Paldean",
+        }[value];
+        return `Is it ${/^[AEIOU]/.test(regionLabel) ? "an" : "a"} ${regionLabel} form?`;
     }
 
     if (def.needsValue) {

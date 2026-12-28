@@ -492,3 +492,171 @@
         padding: 12px;
     }
 }
+
+/* ===== SPECIAL (Legendary / Mythical / Paradox / Mega) ===== */
+.Special-grid button {
+    font-family: 'Baloo 2', cursive;
+    font-weight: 800;
+    font-size: 0.85rem;
+    background: #FFFDF5;
+    color: #2B3A55;
+    -webkit-text-fill-color: #2B3A55;
+    border: 2px solid #2B3A55;
+    border-radius: 10px;
+    padding: 8px 6px;
+    cursor: pointer;
+    transition: all 0.12s ease;
+}
+
+.Special-grid button:hover {
+    background: #FFF6DE;
+    transform: translateY(-1px);
+}
+
+.Special-grid button.active {
+    background: #FFC93C;
+    color: #2B3A55;
+    -webkit-text-fill-color: #2B3A55;
+    box-shadow: 2px 2px 0 #2B3A55;
+}
+
+/* ===== FILTER CHIP (active filter, click to remove) ===== */
+.filter-chip {
+    font-family: 'Nunito', sans-serif;
+    font-weight: 800;
+    font-size: 0.8rem;
+    background: #FFE9A8;
+    color: #2B3A55;
+    -webkit-text-fill-color: #2B3A55;
+    border: 2px solid #2B3A55;
+    border-radius: 999px;
+    padding: 5px 12px;
+    cursor: pointer;
+    box-shadow: 2px 2px 0 #2B3A55;
+    transition: all 0.12s ease;
+}
+
+.filter-chip:hover {
+    background: #FFE3E1;
+}
+
+/* ===== EFFECTIVENESS NEGATION (opponent said No) ===== */
+.effectiveness-hint {
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: #8A94AD;
+    margin: -4px 0 10px;
+}
+
+.type-checkbox-row {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+}
+
+.type-checkbox-row .type-checkbox {
+    flex: 1;
+}
+
+.type-checkbox-row.excluded .type-checkbox {
+    background: #FFE3E1;
+    border-color: #E8554E;
+    color: #B33730;
+    text-decoration: line-through;
+}
+
+.exclude-btn {
+    flex-shrink: 0;
+    width: 38px;
+    font-family: 'Nunito', sans-serif;
+    font-weight: 900;
+    font-size: 0.85rem;
+    background: #FFFDF5;
+    color: #B33730;
+    -webkit-text-fill-color: #B33730;
+    border: 2px solid #E8554E;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all 0.12s ease;
+}
+
+.exclude-btn:hover {
+    background: #FFE3E1;
+    transform: translateY(-1px);
+}
+
+.exclude-btn.active {
+    background: #E8554E;
+    color: #fff;
+    -webkit-text-fill-color: #fff;
+    box-shadow: 2px 2px 0 #2B3A55;
+}
+
+/* ===== REGIONAL FORM ===== */
+.regional-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+}
+
+.regional-grid button {
+    font-family: 'Baloo 2', cursive;
+    font-weight: 800;
+    font-size: 0.85rem;
+    background: #FFFDF5;
+    color: #2B3A55;
+    -webkit-text-fill-color: #2B3A55;
+    border: 2px solid #2B3A55;
+    border-radius: 10px;
+    padding: 8px 6px;
+    cursor: pointer;
+    transition: all 0.12s ease;
+}
+
+.regional-grid button:hover {
+    background: #FFF6DE;
+    transform: translateY(-1px);
+}
+
+.regional-grid button.active {
+    background: #FFC93C;
+    color: #2B3A55;
+    -webkit-text-fill-color: #2B3A55;
+    box-shadow: 2px 2px 0 #2B3A55;
+}
+
+/* ===== TRI-STATE / EXCLUDED BUTTONS ===== */
+.filter-hint {
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: #8A94AD;
+    margin: -4px 0 10px;
+}
+
+.Special-grid button.active-no,
+.regional-grid button.active-no {
+    background: #FFE3E1;
+    color: #B33730;
+    -webkit-text-fill-color: #B33730;
+    border-color: #E8554E;
+    box-shadow: 2px 2px 0 #E8554E;
+    text-decoration: line-through;
+}
+
+.type-grid button.excluded {
+    background: #FFE3E1;
+    color: #B33730;
+    -webkit-text-fill-color: #B33730;
+    border-color: #E8554E;
+    box-shadow: 2px 2px 0 #E8554E;
+    text-decoration: line-through;
+}
+
+.generation-grid button.excluded {
+    background: #FFE3E1;
+    color: #B33730;
+    -webkit-text-fill-color: #B33730;
+    border-color: #E8554E;
+    box-shadow: 2px 2px 0 #E8554E;
+    text-decoration: line-through;
+}

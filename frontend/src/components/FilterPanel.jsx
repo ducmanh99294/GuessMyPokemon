@@ -45,18 +45,39 @@ const DEFAULT_FILTERS = {
     generation: [],
     legendary: null,
     mythical: null,
+    paradox: null,
+    regional: null,
+    baby: null,
+    ultraBeast: null,
+    gigantamax: null,
+    excludeType: [],
+    excludeGeneration: [],
     mega: null,
     hasEvolution: null,
     evolutionForms: null,
     effective: [],
     noEffect: [],
     notEffect: [],
-    superEffect: []
+    superEffect: [],
+    excludeEffective: [],
+    excludeNoEffect: [],
+    excludeNotEffect: [],
+    excludeSuperEffect: []
+};
+
+// Negation ("opponent said No") for each effectiveness category:
+// excludeSuperEffect: ["fire"] = fire does NOT hit it super-effectively.
+const EXCLUDE_KEY = {
+    effective: "excludeEffective",
+    noEffect: "excludeNoEffect",
+    notEffect: "excludeNotEffect",
+    superEffect: "excludeSuperEffect"
 };
 
 function FilterPanel({
     filters = DEFAULT_FILTERS,
     updateFilter,
+    updateMultipleFilters,
     removeFilter
 }) {
     const [openEffect, setOpenEffect] = useState(null);
@@ -117,26 +138,49 @@ function FilterPanel({
     =========================================================
     */
 
+    // Apply several filter keys at once (include/exclude are mutually
+    // exclusive, so toggling one may also clear the other).
+    function applyFilterUpdates(updates) {
+        if (updateMultipleFilters) {
+            updateMultipleFilters(updates);
+            return;
+        }
+        Object.entries(updates).forEach(([key, value]) =>
+            handleUpdateFilter(key, value)
+        );
+    }
+
     function toggleEffectiveness(effect, type) {
         const current = filters[effect] || [];
+        const excludeKey = EXCLUDE_KEY[effect];
+        const excluded = filters[excludeKey] || [];
 
         const exists = current.includes(type);
 
-        const updated = exists
-            ? current.filter(
-                (item) => item !== type
-            )
-            : [...current, type];
+        applyFilterUpdates({
+            [effect]: exists
+                ? current.filter((item) => item !== type)
+                : [...current, type],
+            // Including a type clears its negation
+            [excludeKey]: excluded.filter((item) => item !== type)
+        });
+    }
 
-        if (updated.length === 0) {
-            handleRemoveFilter(effect);
-            return;
-        }
+    // Negation: opponent answered "No" to this effectiveness question
+    function toggleEffectivenessExclude(effect, type) {
+        const excludeKey = EXCLUDE_KEY[effect];
+        const excluded = filters[excludeKey] || [];
+        const current = filters[effect] || [];
 
-        handleUpdateFilter(
-            effect,
-            updated
-        );
+        const exists = excluded.includes(type);
+
+        applyFilterUpdates({
+            [excludeKey]: exists
+                ? excluded.filter((item) => item !== type)
+                : [...excluded, type],
+            // Excluding a type clears its inclusion
+            [effect]: current.filter((item) => item !== type)
+        });
     }
 
     return (
@@ -187,6 +231,9 @@ function FilterPanel({
 
             <section>
                 <h3>Type</h3>
+                <p className="filter-hint">
+                    Click: Yes → No (✕) → off
+                </p>
 
                 <div className="type-grid">
 
@@ -194,9 +241,13 @@ function FilterPanel({
 
                         const selectedTypes =
                             filters.type || [];
+                        const excludedTypes =
+                            filters.excludeType || [];
 
                         const isSelected =
                             selectedTypes.includes(type);
+                        const isExcluded =
+                            excludedTypes.includes(type);
 
                         return (
                             <button
@@ -206,41 +257,47 @@ function FilterPanel({
                                 className={
                                     isSelected
                                         ? "active"
-                                        : ""
+                                        : isExcluded
+                                          ? "excluded"
+                                          : ""
+                                }
+                                title={
+                                    isExcluded
+                                        ? `Not ${type} type`
+                                        : undefined
                                 }
                                 onClick={() => {
-
-                                    const updated =
-                                        isSelected
-                                            ? selectedTypes.filter(
-                                                (item) =>
-                                                    item !== type
-                                            )
-                                            : [
-                                                ...selectedTypes,
+                                    // Cycle: off -> Yes -> No -> off
+                                    if (!isSelected && !isExcluded) {
+                                        handleUpdateFilter("type", [
+                                            ...selectedTypes,
+                                            type
+                                        ]);
+                                    } else if (isSelected) {
+                                        applyFilterUpdates({
+                                            type: selectedTypes.filter(
+                                                (item) => item !== type
+                                            ),
+                                            excludeType: [
+                                                ...excludedTypes,
                                                 type
-                                            ];
-
-                                    if (
-                                        updated.length === 0
-                                    ) {
-                                        handleRemoveFilter(
-                                            "type"
-                                        );
+                                            ]
+                                        });
                                     } else {
                                         handleUpdateFilter(
-                                            "type",
-                                            updated
+                                            "excludeType",
+                                            excludedTypes.filter(
+                                                (item) => item !== type
+                                            )
                                         );
                                     }
-
                                 }}
                             >
                                 <span
                                     className="type-dot"
                                     style={{ background: TYPE_COLOR[type] }}
                                 />
-                                {type}
+                                {isExcluded ? `✕ ${type}` : type}
                             </button>
                         );
                     })}
@@ -255,6 +312,9 @@ function FilterPanel({
 
             <section>
                 <h3>Generation</h3>
+                <p className="filter-hint">
+                    Click: Yes → No (✕) → off
+                </p>
 
                 <div className="generation-grid">
 
@@ -266,6 +326,10 @@ function FilterPanel({
 
                             const selected =
                                 selectedGens.includes(generation);
+                            const excludedGens =
+                                asArray(filters.excludeGeneration).map(Number);
+                            const isExcluded =
+                                excludedGens.includes(generation);
 
                             return (
                                 <button
@@ -274,36 +338,40 @@ function FilterPanel({
                                     className={
                                         selected
                                             ? "active"
-                                            : ""
+                                            : isExcluded
+                                              ? "excluded"
+                                              : ""
                                     }
                                     onClick={() => {
-
-                                        const updated =
-                                            selected
-                                                ? selectedGens.filter(
+                                        // Cycle: off -> Yes -> No -> off
+                                        if (!selected && !isExcluded) {
+                                            handleUpdateFilter("generation", [
+                                                ...selectedGens,
+                                                generation
+                                            ]);
+                                        } else if (selected) {
+                                            applyFilterUpdates({
+                                                generation: selectedGens.filter(
                                                     (g) => g !== generation
-                                                )
-                                                : [
-                                                    ...selectedGens,
+                                                ),
+                                                excludeGeneration: [
+                                                    ...excludedGens,
                                                     generation
-                                                ];
-
-                                        if (
-                                            updated.length === 0
-                                        ) {
-                                            handleRemoveFilter(
-                                                "generation"
-                                            );
+                                                ]
+                                            });
                                         } else {
                                             handleUpdateFilter(
-                                                "generation",
-                                                updated
+                                                "excludeGeneration",
+                                                excludedGens.filter(
+                                                    (g) => g !== generation
+                                                )
                                             );
                                         }
-
                                     }}
                                 >
-                                    Gen {generation}
+                                    {isExcluded
+                                        ? `✕ Gen ${generation}`
+                                        : `Gen ${generation}`}
                                 </button>
                             );
 
@@ -315,90 +383,99 @@ function FilterPanel({
 
 
             {/* =================================================
-                SPECIAL
+                SPECIAL (click cycles: Yes -> No -> off)
             ================================================= */}
 
             <section>
                 <h3>Special</h3>
+                <p className="filter-hint">
+                    Click: Yes → No → off
+                </p>
                 <div className="Special-grid">
-                    <button
-                        type="button"
-                        className={
-                            filters.legendary === true ||
-                            filters.legendary === "true"
-                                ? "active"
-                                : ""
-                        }
-                        onClick={() => {
+                    {[
+                        ["legendary", "Legendary"],
+                        ["mythical", "Mythical"],
+                        ["paradox", "Paradox"],
+                        ["ultraBeast", "Ultra Beast"],
+                        ["baby", "Baby"],
+                        ["mega", "Mega"],
+                        ["gigantamax", "Gigantamax"]
+                    ].map(([key, label]) => {
+                        const value = filters[key];
+                        const isYes = value === true || value === "true";
+                        const isNo = value === false || value === "false";
 
-                            const active =
-                                filters.legendary === true ||
-                                filters.legendary === "true";
+                        return (
+                            <button
+                                key={key}
+                                type="button"
+                                className={
+                                    isYes
+                                        ? "active"
+                                        : isNo
+                                          ? "active-no"
+                                          : ""
+                                }
+                                title={
+                                    isNo ? `Not ${label}` : undefined
+                                }
+                                onClick={() => {
+                                    if (!isYes && !isNo) {
+                                        handleUpdateFilter(key, true);
+                                    } else if (isYes) {
+                                        handleUpdateFilter(key, false);
+                                    } else {
+                                        handleRemoveFilter(key);
+                                    }
+                                }}
+                            >
+                                {isNo ? `✕ ${label}` : label}
+                            </button>
+                        );
+                    })}
+                </div>
+            </section>
 
-                            if (active) {
-                                handleRemoveFilter(
-                                    "legendary"
-                                );
-                            } else {
-                                handleUpdateFilter(
-                                    "legendary",
-                                    true
-                                );
+
+            {/* =================================================
+                REGIONAL FORM
+            ================================================= */}
+
+            <section>
+                <h3>Regional Form</h3>
+                <div className="regional-grid">
+                    {[
+                        ["any", "Any Regional"],
+                        ["alola", "Alolan"],
+                        ["galar", "Galarian"],
+                        ["hisui", "Hisuian"],
+                        ["paldea", "Paldean"],
+                        [false, "✕ Not Regional"]
+                    ].map(([value, label]) => (
+                        <button
+                            key={value}
+                            type="button"
+                            className={
+                                filters.regional === value
+                                    ? value === false
+                                        ? "active-no"
+                                        : "active"
+                                    : ""
                             }
-
-                        }}
-                    >
-                        Legendary
-                    </button>
-
-                    <button
-                        type="button"
-                        className={
-                            filters.mythical === true ||
-                            filters.mythical === "true"
-                                ? "active"
-                                : ""
-                        }
-                        onClick={() => {
-
-                            const active =
-                                filters.mythical === true ||
-                                filters.mythical === "true";
-
-                            if (active) {
-                                handleRemoveFilter(
-                                    "mythical"
-                                );
-                            } else {
-                                handleUpdateFilter(
-                                    "mythical",
-                                    true
-                                );
-                            }
-
-                        }}
-                    >
-                        Mythical
-                    </button>
-
-                    <button
-                        type="button"
-                        className={
-                            filters.mega === true || filters.mega === "true"
-                                ? "active"
-                                : ""
-                        }
-                        onClick={() => {
-                            const active = filters.mega === true || filters.mega === "true";
-                            if (active) {
-                                handleRemoveFilter("mega");
-                            } else {
-                                handleUpdateFilter("mega", true);
-                            }
-                        }}
-                    >
-                        Mega
-                    </button>
+                            onClick={() => {
+                                if (filters.regional === value) {
+                                    handleRemoveFilter("regional");
+                                } else {
+                                    handleUpdateFilter(
+                                        "regional",
+                                        value
+                                    );
+                                }
+                            }}
+                        >
+                            {label}
+                        </button>
+                    ))}
                 </div>
             </section>
 
@@ -532,6 +609,9 @@ function FilterPanel({
             <section className="effectiveness-section">
 
                 <h3>Type Effectiveness</h3>
+                <p className="effectiveness-hint">
+                    Tick = opponent said Yes · ✕ = opponent said No
+                </p>
 
                 <div className="effectiveness-grid-container">
 
@@ -545,6 +625,9 @@ function FilterPanel({
                         toggleEffectiveness={
                             toggleEffectiveness
                         }
+                        toggleEffectivenessExclude={
+                            toggleEffectivenessExclude
+                        }
                     />
 
                     <EffectivenessGrid
@@ -556,6 +639,9 @@ function FilterPanel({
                         setOpenEffect={setOpenEffect}
                         toggleEffectiveness={
                             toggleEffectiveness
+                        }
+                        toggleEffectivenessExclude={
+                            toggleEffectivenessExclude
                         }
                     />
 
@@ -569,6 +655,9 @@ function FilterPanel({
                         toggleEffectiveness={
                             toggleEffectiveness
                         }
+                        toggleEffectivenessExclude={
+                            toggleEffectivenessExclude
+                        }
                     />
 
                     <EffectivenessGrid
@@ -580,6 +669,9 @@ function FilterPanel({
                         setOpenEffect={setOpenEffect}
                         toggleEffectiveness={
                             toggleEffectiveness
+                        }
+                        toggleEffectivenessExclude={
+                            toggleEffectivenessExclude
                         }
                     />
 
@@ -643,6 +735,24 @@ function FilterPanel({
                     ))}
 
 
+                    {/* EXCLUDED TYPES */}
+
+                    {(filters.excludeType || []).map((type) => (
+                        <FilterChip
+                            key={`not-type-${type}`}
+                            label={`Not ${type} type`}
+                            onRemove={() =>
+                                handleUpdateFilter(
+                                    "excludeType",
+                                    filters.excludeType.filter(
+                                        (item) => item !== type
+                                    )
+                                )
+                            }
+                        />
+                    ))}
+
+
                     {/* GENERATION (multi-select) */}
 
                     {asArray(filters.generation).map((gen) => (
@@ -678,6 +788,64 @@ function FilterPanel({
                     ))}
 
 
+                    {/* EXCLUDED GENERATIONS */}
+
+                    {asArray(filters.excludeGeneration).map((gen) => (
+                        <FilterChip
+                            key={`not-gen-${gen}`}
+                            label={`Not Gen ${gen}`}
+                            onRemove={() =>
+                                handleUpdateFilter(
+                                    "excludeGeneration",
+                                    asArray(filters.excludeGeneration)
+                                        .map(Number)
+                                        .filter(
+                                            (g) => g !== Number(gen)
+                                        )
+                                )
+                            }
+                        />
+                    ))}
+
+
+                    {/* SPECIAL YES/NO (baby / ultra beast / gigantamax
+                        + "No" answers for the rest) */}
+
+                    {[
+                        ["legendary", "Legendary"],
+                        ["mythical", "Mythical"],
+                        ["paradox", "Paradox"],
+                        ["ultraBeast", "Ultra Beast"],
+                        ["baby", "Baby"],
+                        ["mega", "Mega"],
+                        ["gigantamax", "Gigantamax"]
+                    ].map(([key, label]) => {
+                        const value = filters[key];
+                        const isYes = value === true || value === "true";
+                        const isNo = value === false || value === "false";
+                        // Yes chips for legendary/mythical/paradox/mega
+                        // already exist below; only add the rest here.
+                        const hasOwnYesChip = [
+                            "legendary",
+                            "mythical",
+                            "paradox",
+                            "mega"
+                        ].includes(key);
+
+                        if (!isNo && !(isYes && !hasOwnYesChip)) {
+                            return null;
+                        }
+
+                        return (
+                            <FilterChip
+                                key={`special-${key}`}
+                                label={isNo ? `Not ${label}` : label}
+                                onRemove={() => handleRemoveFilter(key)}
+                            />
+                        );
+                    })}
+
+
                     {/* LEGENDARY */}
 
                     {(filters.legendary === true ||
@@ -711,11 +879,48 @@ function FilterPanel({
 
                     )}
 
+                    {/* PARADOX */}
+
+                    {(filters.paradox === true ||
+                        filters.paradox === "true") && (
+
+                        <FilterChip
+                            label="Paradox"
+                            onRemove={() =>
+                                handleRemoveFilter(
+                                    "paradox"
+                                )
+                            }
+                        />
+
+                    )}
+
                     {/* MEGA */}
                     {(filters.mega === true || filters.mega === "true") && (
                         <FilterChip
                             label="Mega"
                             onRemove={() => handleRemoveFilter("mega")}
+                        />
+                    )}
+
+
+                    {/* REGIONAL FORM */}
+                    {filters.regional !== null &&
+                        filters.regional !== undefined &&
+                        filters.regional !== "" && (
+                        <FilterChip
+                            label={
+                                {
+                                    any: "Regional Form",
+                                    alola: "Alolan Form",
+                                    galar: "Galarian Form",
+                                    hisui: "Hisuian Form",
+                                    paldea: "Paldean Form",
+                                    false: "Not Regional"
+                                }[filters.regional] ||
+                                `Regional: ${filters.regional}`
+                            }
+                            onRemove={() => handleRemoveFilter("regional")}
                         />
                     )}
 
@@ -794,23 +999,43 @@ function FilterPanel({
 
                         const selected =
                             filters[key] || [];
+                        const excluded =
+                            filters[EXCLUDE_KEY[key]] || [];
 
-                        return selected.map(
-                            (type) => (
+                        return [
+                            ...selected.map(
+                                (type) => (
 
-                                <FilterChip
-                                    key={`${key}-${type}`}
-                                    label={`${label}: ${type}`}
-                                    onRemove={() =>
-                                        toggleEffectiveness(
-                                            key,
-                                            type
-                                        )
-                                    }
-                                />
+                                    <FilterChip
+                                        key={`${key}-${type}`}
+                                        label={`${label}: ${type}`}
+                                        onRemove={() =>
+                                            toggleEffectiveness(
+                                                key,
+                                                type
+                                            )
+                                        }
+                                    />
 
+                                )
+                            ),
+                            ...excluded.map(
+                                (type) => (
+
+                                    <FilterChip
+                                        key={`not-${key}-${type}`}
+                                        label={`Not ${label}: ${type}`}
+                                        onRemove={() =>
+                                            toggleEffectivenessExclude(
+                                                key,
+                                                type
+                                            )
+                                        }
+                                    />
+
+                                )
                             )
-                        );
+                        ];
 
                     })}
 
@@ -847,10 +1072,13 @@ function EffectivenessGrid({
     filters,
     openEffect,
     setOpenEffect,
-    toggleEffectiveness
+    toggleEffectiveness,
+    toggleEffectivenessExclude
 }) {
     const selected =
         filters[effect] || [];
+    const excluded =
+        filters[EXCLUDE_KEY[effect]] || [];
 
     const isOpen =
         openEffect === effect;
@@ -861,7 +1089,7 @@ function EffectivenessGrid({
             <button
                 type="button"
                 className={`effectiveness-header ${
-                    selected.length > 0
+                    selected.length + excluded.length > 0
                         ? "has-selection"
                         : ""
                 }`}
@@ -880,10 +1108,10 @@ function EffectivenessGrid({
                     {icon} {title}
                 </span>
 
-                {selected.length > 0 && (
+                {selected.length + excluded.length > 0 && (
 
                     <span className="selected-count">
-                        {selected.length}
+                        {selected.length + excluded.length}
                     </span>
 
                 )}
@@ -899,32 +1127,58 @@ function EffectivenessGrid({
 
                         const checked =
                             selected.includes(type);
+                        const isExcluded =
+                            excluded.includes(type);
 
                         return (
 
-                            <label
+                            <div
                                 key={type}
-                                className="type-checkbox"
-                                data-type={type}
-
+                                className={`type-checkbox-row ${
+                                    isExcluded ? "excluded" : ""
+                                }`}
                             >
 
-                                <input
-                                    type="checkbox"
-                                    checked={checked}
-                                    onChange={() =>
-                                        toggleEffectiveness(
+                                <label
+                                    className="type-checkbox"
+                                    data-type={type}
+
+                                >
+
+                                    <input
+                                        type="checkbox"
+                                        checked={checked}
+                                        onChange={() =>
+                                            toggleEffectiveness(
+                                                effect,
+                                                type
+                                            )
+                                        }
+                                    />
+
+                                    <span>
+                                        {type}
+                                    </span>
+
+                                </label>
+
+                                <button
+                                    type="button"
+                                    className={`exclude-btn ${
+                                        isExcluded ? "active" : ""
+                                    }`}
+                                    title={`Opponent said No: not ${title.toLowerCase()} vs ${type}`}
+                                    onClick={() =>
+                                        toggleEffectivenessExclude(
                                             effect,
                                             type
                                         )
                                     }
-                                />
+                                >
+                                    ✕
+                                </button>
 
-                                <span>
-                                    {type}
-                                </span>
-
-                            </label>
+                            </div>
 
                         );
 

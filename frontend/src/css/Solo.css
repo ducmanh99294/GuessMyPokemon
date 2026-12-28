@@ -312,7 +312,93 @@
     transition: width 0.35s ease;
 }
 
-/* ===== GAME GRID ===== */
+/* ===== GAME GRID (ask/history | candidates | filters) =====
+   Desktop is THREE columns; it only collapses on narrow screens. */
+.solo-game-grid {
+    display: grid;
+    grid-template-columns: 360px minmax(0, 1fr) 320px;
+    gap: 22px;
+    width: 100%;
+    max-width: 1480px;
+    align-items: start;
+}
+
+.solo-col {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    min-width: 0;
+}
+
+/* Cards fill their column (the 640px cap is for single-card screens) */
+.solo-game-grid .solo-card {
+    max-width: none;
+    margin-bottom: 0;
+}
+
+.filters-card {
+    padding: 22px 18px 8px;
+}
+
+/* Laptop widths: still 3 columns, just narrower side panels */
+@media (max-width: 1280px) {
+    .solo-game-grid {
+        grid-template-columns: 320px minmax(0, 1fr) 290px;
+        gap: 18px;
+    }
+}
+
+/* Tablet: ask | candidates, filters full-width below */
+@media (max-width: 1100px) {
+    .solo-game-grid {
+        grid-template-columns: 320px minmax(0, 1fr);
+    }
+
+    .solo-col-filters {
+        grid-column: 1 / -1;
+    }
+}
+
+/* Phone: one column — ask, then filters, then candidates */
+@media (max-width: 760px) {
+    .solo-game-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .solo-col-ask { order: 1; }
+    .solo-col-filters { order: 2; }
+    .solo-col-candidates { order: 3; }
+}
+
+/* Candidates card */
+.candidates-card {
+    padding-bottom: 18px;
+}
+
+.candidates-header h2 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.candidates-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 38px;
+    padding: 2px 10px;
+    font-size: 0.85rem;
+    background: #FFC93C;
+    border: 2px solid #2B3A55;
+    border-radius: 999px;
+    box-shadow: 2px 2px 0 #2B3A55;
+}
+
+.candidate-search {
+    margin: 12px 0 4px;
+}
+
+/* ===== GAME GRID (legacy, kept for reference) ===== */
 .solo-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -342,6 +428,7 @@
     font-size: 0.82rem;
     background: #FFFDF5;
     color: #2B3A55;
+    -webkit-text-fill-color: #2B3A55;
     border: 2px solid #2B3A55;
     border-radius: 999px;
     padding: 8px 14px;

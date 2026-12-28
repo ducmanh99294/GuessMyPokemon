@@ -14,13 +14,24 @@ import { useEntrance } from "../hooks/useEntrance";
         generation: [],
         legendary: null,
         mythical: null,
+        paradox: null,
+        regional: null,
+        baby: null,
+        ultraBeast: null,
+        gigantamax: null,
+        excludeType: [],
+        excludeGeneration: [],
         mega: null,
         hasEvolution: null,
         evolutionForms: null,
         effective: [],
         noEffect: [],
         notEffect: [],
-        superEffect: []
+        superEffect: [],
+        excludeEffective: [],
+        excludeNoEffect: [],
+        excludeNotEffect: [],
+        excludeSuperEffect: []
     };
 
 function GameRoom() {
@@ -73,7 +84,13 @@ function doGuess(pokemon, targetPlayerId) {
 
             const result = response.result;
             setGuessResult(result);
-            setCooldownUntil(Date.now() + 3000);
+
+            // 20s delay after a WRONG guess only
+            if (!result.correct) {
+                setCooldownUntil(
+                    Date.now() + (result.cooldownSeconds || 20) * 1000
+                );
+            }
 
             // ⭐ REMOVED the whole setGameState(wrongGuesses) and setGuessMessage(autoRevealed) block here
             // Reason: handlePlayerGuessResult (broadcast) already handles this for EVERYONE,
@@ -167,10 +184,26 @@ function doGuess(pokemon, targetPlayerId) {
         localStorage.setItem(`pokemon_notes_${roomId}`, value);
     }
     function handleGuess(pokemon) {
+        const me = (gameState?.players || []).find(
+            (p) => p.id === myPlayerId
+        );
+        const myRevealed =
+            gameState?.myRevealed ||
+            me?.revealed ||
+            (me?.finished && me?.revealedPokemon);
+
+        if (myRevealed) {
+            setGuessMessage(
+                "Your Pokémon has been revealed — you can no longer guess."
+            );
+            setGuessMessageType("error");
+            return;
+        }
+
         if (
             guessing ||
             cooldownLeft > 0
-        ) {PokemonList
+        ) {
             return;
         }
 
@@ -258,7 +291,8 @@ function doGuess(pokemon, targetPlayerId) {
                 "reconnect_room",
                 {
                     roomId,
-                    playerId
+                    playerId,
+                    authToken: localStorage.getItem("pokemon_auth_token")
                 },
                 (response) => {
                     if (!response?.success) {
@@ -289,7 +323,8 @@ function doGuess(pokemon, targetPlayerId) {
                 "reconnect_room",
                 {
                     roomId,
-                    playerId
+                    playerId,
+                    authToken: localStorage.getItem("pokemon_auth_token")
                 },
                 (response) => {
                     if (!response?.success) {
@@ -348,6 +383,39 @@ function doGuess(pokemon, targetPlayerId) {
                 }
 
                 // Receive the Pokémon list after filtering
+                if (response.candidates) {
+                    setGameState((prev) => ({
+                        ...prev,
+                        candidates: response.candidates
+                    }));
+                }
+            }
+        );
+    }
+
+    function updateMultipleFilters(updates) {
+        const updatedFilters = {
+            ...filters,
+            ...updates
+        };
+
+        setFilters(updatedFilters);
+
+        socket.emit(
+            "update_filters",
+            {
+                roomId,
+                filters: updatedFilters
+            },
+            (response) => {
+                if (!response?.success) {
+                    console.error(
+                        "Filter update failed:",
+                        response?.message
+                    );
+                    return;
+                }
+
                 if (response.candidates) {
                     setGameState((prev) => ({
                         ...prev,
@@ -525,6 +593,7 @@ if (!gameState) {
             <GameResult
                 result={gameFinished}
                 roomId={roomId}
+                playerId={myPlayerId}
                 onRematch={handleContinue} 
                 onLeave={handleLeaveResult} 
             />
@@ -768,12 +837,51 @@ return (
 
         </div>
 
+        {(() => {
+            const me = (gameState.players || []).find(
+                (p) => p.id === myPlayerId
+            );
+            const myRevealed =
+                gameState.myRevealed ||
+                me?.revealed ||
+                (me?.finished && me?.revealedPokemon);
+
+            if (myRevealed) {
+                return (
+                    <p className="guess-lock-banner">
+                        Your Pokémon has been revealed — you can no
+                        longer guess.
+                    </p>
+                );
+            }
+
+            if (cooldownLeft > 0) {
+                return (
+                    <p className="guess-lock-banner">
+                        Wrong guess — wait {cooldownLeft}s before
+                        guessing again.
+                    </p>
+                );
+            }
+
+            return null;
+        })()}
+
         <PokemonList
             pokemon={gameState.candidates || []}
             loading={false}
             onGuess={handleGuess}
             guessing={guessing}
-            disabled={cooldownLeft > 0}
+            disabled={
+                cooldownLeft > 0 ||
+                gameState.myRevealed ||
+                (gameState.players || []).some(
+                    (p) =>
+                        p.id === myPlayerId &&
+                        (p.revealed ||
+                            (p.finished && p.revealedPokemon))
+                )
+            }
             // eliminatedIds={gameState.wrongGuesses || []}
             wrongGuesses={new Set(gameState.wrongGuesses || [])}
         />
@@ -821,6 +929,7 @@ return (
             <FilterPanel
                 filters={filters}
                 updateFilter={updateFilter}
+                updateMultipleFilters={updateMultipleFilters}
                 removeFilter={removeFilter}
             />
         )}

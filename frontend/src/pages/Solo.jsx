@@ -303,6 +303,31 @@ function Solo() {
         );
     }
 
+    function handleUpdateMultipleFilters(updates) {
+        if (!game || game.status !== "playing") return;
+
+        const updatedFilters = {
+            ...(game.filters || {}),
+            ...updates,
+        };
+
+        setGame((prev) =>
+            prev ? { ...prev, filters: updatedFilters } : prev
+        );
+
+        socket.emit(
+            "solo_filter",
+            { playerId, filters: updatedFilters },
+            (res) => {
+                if (res?.success && res.state) {
+                    setGame(res.state);
+                } else {
+                    setError(res?.message || "Could not apply filter.");
+                }
+            }
+        );
+    }
+
     function handleRemoveFilter(key) {
         if (!game || game.status !== "playing") return;
 
@@ -384,7 +409,7 @@ function Solo() {
                         )}
                     </div>
 
-                    <SoloLeaderboard refreshKey={lbRefresh} apiBase={API_BASE} />
+                    <SoloLeaderboard refreshKey={lbRefresh} apiBase={API_BASE} limit={50} />
                 </div>
             </>
         );
@@ -465,7 +490,7 @@ function Solo() {
                         </button>
                     </div>
 
-                    <SoloLeaderboard refreshKey={lbRefresh} apiBase={API_BASE} />
+                    <SoloLeaderboard refreshKey={lbRefresh} apiBase={API_BASE} limit={50} />
 
                     <GuestWarningModal
                         open={showGuestWarning}
@@ -562,7 +587,7 @@ function Solo() {
                         )}
                     </div>
 
-                    <SoloLeaderboard refreshKey={lbRefresh} apiBase={API_BASE} />
+                    <SoloLeaderboard refreshKey={lbRefresh} apiBase={API_BASE} limit={50} />
                 </div>
             </>
         );
@@ -575,12 +600,19 @@ function Solo() {
 
     // Client-side search within the candidate list
     const candidates = game.candidates || [];
-    const searchTerm = searchInput.trim().toLowerCase();
-    const visibleCandidates = searchTerm
-        ? candidates.filter((p) =>
-              p.name.toLowerCase().includes(searchTerm)
+    const squashName = (text) =>
+        String(text).toLowerCase().replace(/[^a-z0-9]/g, "");
+    const searchTerm = squashName(searchInput);
+    const dexSearch = searchInput.trim().match(/^#?(\d+)$/);
+    const visibleCandidates = dexSearch
+        ? candidates.filter(
+              (p) => Number(p.id) === Number(dexSearch[1])
           )
-        : candidates;
+        : searchTerm
+          ? candidates.filter((p) =>
+                squashName(p.name).includes(searchTerm)
+            )
+          : candidates;
 
     return (
         <>
@@ -627,7 +659,7 @@ function Solo() {
 
                 <div className="solo-game-grid" data-entrance>
                     {/* LEFT: ask questions + history */}
-                    <div className="solo-left">
+                    <div className="solo-col solo-col-ask">
                         {/* Question column */}
                         <section className="solo-card">
                             <h2>Ask a Question</h2>
@@ -643,7 +675,7 @@ function Solo() {
                                 <input
                                     className="form-input free-ask-input"
                                     type="text"
-                                    placeholder="e.g. Is it a fire type?"
+                                    placeholder="e.g. Is it electric or water?"
                                     maxLength={120}
                                     value={freeQuestion}
                                     onChange={(e) =>
@@ -814,8 +846,8 @@ function Solo() {
                         </section>
                     </div>
 
-                    {/* RIGHT: candidate list + filters */}
-                    <div className="solo-right">
+                    {/* CENTER: candidate list */}
+                    <div className="solo-col solo-col-candidates">
                         <section className="solo-card candidates-card">
                             <div className="candidates-header">
                                 <h2>
@@ -840,11 +872,6 @@ function Solo() {
                                 }
                             />
 
-                            <FilterPanel
-                                filters={game.filters || {}}
-                                updateFilter={handleUpdateFilter}
-                                removeFilter={handleRemoveFilter}
-                            />
 
                             <PokemonList
                                 pokemon={visibleCandidates}
@@ -855,6 +882,18 @@ function Solo() {
                                 wrongGuesses={
                                     new Set(game.wrongGuessIds || [])
                                 }
+                            />
+                        </section>
+                    </div>
+
+                    {/* RIGHT: deduction filters */}
+                    <div className="solo-col solo-col-filters">
+                        <section className="solo-card filters-card">
+                            <FilterPanel
+                                filters={game.filters || {}}
+                                updateFilter={handleUpdateFilter}
+                                updateMultipleFilters={handleUpdateMultipleFilters}
+                                removeFilter={handleRemoveFilter}
                             />
                         </section>
                     </div>

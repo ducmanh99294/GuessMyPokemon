@@ -1,5 +1,6 @@
 const pokemonMetadataCache =
     require("../cache/pokemonMetadataCache");
+const { isParadox, regionalRegion, isUltraBeast, isGigantamax } = require("../data/pokemonGroups");
 
 // =========================================================
 // NORMALIZE ARRAY
@@ -79,11 +80,23 @@ async function filterPokemon(filters = {}) {
         // =================================================
 
         if (filters.name?.trim()) {
-            const keyword = filters.name.trim().toLowerCase();
+            const squash = (text) =>
+                String(text).toLowerCase().replace(/[^a-z0-9]/g, "");
+            const keyword = squash(filters.name);
 
-            candidates = candidates.filter((pokemon) =>
-                pokemon.name.toLowerCase().includes(keyword)
-            );
+            // Pure number (or "#25") searches by Pokédex number
+            const dexMatch = filters.name.trim().match(/^#?(\d+)$/);
+
+            if (dexMatch) {
+                if (Number(metadata.id) !== Number(dexMatch[1])) {
+                    continue;
+                }
+            } else if (
+                keyword &&
+                !squash(metadata.name).includes(keyword)
+            ) {
+                continue;
+            }
         }
 
         // =================================================
@@ -170,6 +183,108 @@ async function filterPokemon(filters = {}) {
             ) {
                 continue;
             }
+        }
+
+        // =================================================
+        // PARADOX (by National Dex id — metadata cached in
+        // MongoDB may predate the paradox flag)
+        // =================================================
+
+        const paradoxFilter =
+            normalizeBoolean(
+                filters.paradox
+            );
+
+        if (paradoxFilter !== null) {
+
+            if (
+                isParadox(metadata.id) !==
+                paradoxFilter
+            ) {
+                continue;
+            }
+        }
+
+        // =================================================
+        // REGIONAL FORM
+        // filters.regional: null = any Pokémon,
+        // "any"/true = regional forms only,
+        // "alola"|"galar"|"hisui"|"paldea" = that region,
+        // false = exclude regional forms.
+        // =================================================
+
+        if (
+            filters.regional !== null &&
+            filters.regional !== undefined &&
+            filters.regional !== ""
+        ) {
+            const region = regionalRegion(metadata.name);
+            const wanted = filters.regional;
+
+            const matches =
+                wanted === true || wanted === "true" || wanted === "any"
+                    ? region !== null
+                    : wanted === false || wanted === "false"
+                      ? region === null
+                      : region === String(wanted).toLowerCase();
+
+            if (!matches) {
+                continue;
+            }
+        }
+
+        // =================================================
+        // EXCLUDED TYPES / GENERATIONS ("opponent said No")
+        // =================================================
+
+        const excludedTypes = normalizeArray(filters.excludeType);
+
+        if (
+            excludedTypes.length > 0 &&
+            excludedTypes.some((type) =>
+                metadata.types?.includes(type)
+            )
+        ) {
+            continue;
+        }
+
+        const excludedGens = normalizeArray(
+            filters.excludeGeneration
+        ).map(Number);
+
+        if (
+            excludedGens.length > 0 &&
+            excludedGens.includes(Number(metadata.generation))
+        ) {
+            continue;
+        }
+
+        // =================================================
+        // BABY / ULTRA BEAST / GIGANTAMAX
+        // =================================================
+
+        const babyFilter = normalizeBoolean(filters.baby);
+
+        if (babyFilter !== null && Boolean(metadata.baby) !== babyFilter) {
+            continue;
+        }
+
+        const ultraBeastFilter = normalizeBoolean(filters.ultraBeast);
+
+        if (
+            ultraBeastFilter !== null &&
+            isUltraBeast(metadata.id) !== ultraBeastFilter
+        ) {
+            continue;
+        }
+
+        const gigantamaxFilter = normalizeBoolean(filters.gigantamax);
+
+        if (
+            gigantamaxFilter !== null &&
+            isGigantamax(metadata.name) !== gigantamaxFilter
+        ) {
+            continue;
         }
 
         // =================================================
@@ -341,10 +456,47 @@ async function filterPokemon(filters = {}) {
 
 
         // =================================================
+        // EFFECTIVENESS NEGATION
+        // "Opponent said No" — exclude Pokémon whose effectiveness
+        // category for that type IS the named one.
+        // e.g. excludeSuperEffect: ["fire"] keeps only Pokémon that
+        // fire does NOT hit super-effectively.
+        // =================================================
+
+        const effectivenessExclusions = [
+            ["excludeEffective", "effective"],
+            ["excludeNoEffect", "no_effect"],
+            ["excludeNotEffect", "not_effective"],
+            ["excludeSuperEffect", "super_effective"],
+        ];
+
+        let excludedByEffectiveness = false;
+
+        for (const [filterKey, category] of effectivenessExclusions) {
+            const excludedTypes = normalizeArray(filters[filterKey]);
+
+            if (
+                excludedTypes.some(
+                    (type) =>
+                        metadata.effectiveness?.[type]?.category ===
+                        category
+                )
+            ) {
+                excludedByEffectiveness = true;
+                break;
+            }
+        }
+
+        if (excludedByEffectiveness) {
+            continue;
+        }
+
+
+        // =================================================
         // MATCH
         // =================================================
 
-        result.push(metadata);
+        result.push({ ...metadata, paradox: isParadox(metadata.id), regional: regionalRegion(metadata.name), ultraBeast: isUltraBeast(metadata.id), gigantamax: isGigantamax(metadata.name) });
     }
 
 

@@ -2,19 +2,31 @@ const roomManager = require("./roomManager");
 const pokemonMetadataCache = require("../cache/pokemonMetadataCache");
 const pokemonFilterService =
     require("../services/pokemonFilterService");
-const GUESS_COOLDOWN_MS = 5000;
+const WRONG_GUESS_COOLDOWN_MS = 20000; // 20s lockout after a wrong guess
 const DEFAULT_FILTERS = {
+    name: "",
     type: [],
     generation: [],
     legendary: null,
     mythical: null,
+    paradox: null,
+    regional: null,
+    baby: null,
+    ultraBeast: null,
+    gigantamax: null,
+    excludeType: [],
+    excludeGeneration: [],
     hasEvolution: null,
     mega: null,
     evolutionForms: null,
     effective: [],
     noEffect: [],
     notEffect: [],
-    superEffect: []
+    superEffect: [],
+    excludeEffective: [],
+    excludeNoEffect: [],
+    excludeNotEffect: [],
+    excludeSuperEffect: []
 };
 
 const VALID_FILTER_KEYS = Object.keys(DEFAULT_FILTERS);
@@ -168,17 +180,29 @@ class GameManager {
             ];
 
             player.game.filters = {
+                name: "",
                 type: [],
                 generation: [],
                 legendary: null,
                 mythical: null,
+                paradox: null,
+                regional: null,
+                baby: null,
+                ultraBeast: null,
+                gigantamax: null,
+                excludeType: [],
+                excludeGeneration: [],
                 hasEvolution: null,
                 mega: null,
                 evolutionForms: null,
                 effective: [],
                 noEffect: [],
                 notEffect: [],
-                superEffect: []
+                superEffect: [],
+                excludeEffective: [],
+                excludeNoEffect: [],
+                excludeNotEffect: [],
+                excludeSuperEffect: []
             };
 
             player.game.cluesUsed = 0;
@@ -187,6 +211,7 @@ class GameManager {
             player.game.finished = false;
             player.game.revealed = false;
             player.game.totalWrongGuesses = 0;
+            player.game.wrongGuessCooldownUntil = null;
             player.game.wrongGuessesByTarget= {};
 
             // Currently picking the next player
@@ -257,12 +282,29 @@ class GameManager {
                     name: otherPlayer.name,
                     score: otherPlayer.score,
                     revealedPokemon: otherPlayer.game.revealed
-                        ? otherPlayer.game.targetPokemon  
+                        ? otherPlayer.game.targetPokemon
                         : null,
+                    revealed:
+                        otherPlayer.game.revealed === true,
                     finished:
-                        otherPlayer.game.finished
+                        otherPlayer.game.revealed === true ||
+                        otherPlayer.game.finished === true
                 })
             ),
+
+            myRevealed: player.game.revealed === true,
+            totalWrongGuesses: player.game.totalWrongGuesses || 0,
+            maxWrongGuesses: MAX_WRONG_GUESSES,
+            cooldownLeftSeconds: player.game.wrongGuessCooldownUntil
+                ? Math.max(
+                      0,
+                      Math.ceil(
+                          (player.game.wrongGuessCooldownUntil -
+                              Date.now()) /
+                              1000
+                      )
+                  )
+                : 0,
 
             myPokemon: player.game.targetPokemon,
             hasSelectedPokemon:
@@ -300,16 +342,25 @@ guessPokemon(roomId, playerId, pokemonId, targetPlayerId) {
 
     const resolvedTargetId = targetPlayerId || player.game.targetPlayerId;
 
-    const now = Date.now();
-    if (player.game.lastGuessAt) {
-        const elapsed = now - player.game.lastGuessAt;
-        if (elapsed < GUESS_COOLDOWN_MS) {
-            throw new Error(
-                `Please wait ${Math.ceil((GUESS_COOLDOWN_MS - elapsed) / 1000)}s before guessing again`
-            );
-        }
+    // A revealed player can no longer guess — whether they were
+    // auto-revealed after 5 wrong guesses or guessed correctly
+    // by an opponent.
+    if (player.game.revealed) {
+        throw new Error(
+            "Your Pokemon has been revealed — you can no longer guess"
+        );
     }
-    player.game.lastGuessAt = now;
+
+    // 20s delay after a WRONG guess (correct guesses have no delay)
+    const now = Date.now();
+    if (
+        player.game.wrongGuessCooldownUntil &&
+        now < player.game.wrongGuessCooldownUntil
+    ) {
+        throw new Error(
+            `Please wait ${Math.ceil((player.game.wrongGuessCooldownUntil - now) / 1000)}s before guessing again`
+        );
+    }
 
     const targetPlayer = roomManager.getPlayer(roomId, resolvedTargetId);
     if (!targetPlayer) throw new Error("Target player not found");
@@ -378,6 +429,10 @@ guessPokemon(roomId, playerId, pokemonId, targetPlayerId) {
     // ⭐ Total wrong guesses of THIS player (regardless of target)
     player.game.totalWrongGuesses = (player.game.totalWrongGuesses || 0) + 1;
 
+    // ⭐ 20s guessing delay after a wrong guess
+    player.game.wrongGuessCooldownUntil =
+        Date.now() + WRONG_GUESS_COOLDOWN_MS;
+
     let autoRevealed = false;
     let gameFinished = false;
     let revealedPokemon = null;
@@ -408,6 +463,7 @@ guessPokemon(roomId, playerId, pokemonId, targetPlayerId) {
         wrongGuesses: room.wrongGuesses,
         totalWrongGuesses: player.game.totalWrongGuesses,
         maxWrongGuesses: MAX_WRONG_GUESSES,
+        cooldownSeconds: WRONG_GUESS_COOLDOWN_MS / 1000,
         autoRevealed,
         gameFinished
     };
@@ -533,8 +589,12 @@ guessPokemon(roomId, playerId, pokemonId, targetPlayerId) {
     }
 
     isGameFinished(room) {
-        return room.players.every(
-            player => player.game.revealed
+        // Revealed players can no longer guess, so the game ends
+        // when at most one unrevealed player remains.
+        return (
+            room.players.filter(
+                (player) => !player.game.revealed
+            ).length <= 1
         );
     }
 
@@ -602,22 +662,47 @@ guessPokemon(roomId, playerId, pokemonId, targetPlayerId) {
             throw new Error("Game has not finished");
         }
 
+        this._resetRoomForRematch(room);
+
+        return room;
+    }
+
+    // =============================================
+    // REMATCH WITH OPPONENT CONSENT
+    // A "Play Again" click only sends a request now.
+    // The game restarts only when the opponent accepts
+    // (or when both players request at the same time).
+    // =============================================
+
+    _resetRoomForRematch(room) {
         for (const currentPlayer of room.players) {
             currentPlayer.game.targetPokemon = null;
             currentPlayer.game.targetPlayerId = null;
             currentPlayer.game.candidates = [];
 
             currentPlayer.game.filters = {
+                name: "",
                 type: [],
                 generation: [],
                 legendary: null,
                 mythical: null,
+                paradox: null,
+                regional: null,
+                baby: null,
+                ultraBeast: null,
+                gigantamax: null,
+                excludeType: [],
+                excludeGeneration: [],
                 hasEvolution: null,
                 evolutionForms: null,
                 effective: [],
                 noEffect: [],
                 notEffect: [],
-                superEffect: []
+                superEffect: [],
+                excludeEffective: [],
+                excludeNoEffect: [],
+                excludeNotEffect: [],
+                excludeSuperEffect: []
             };
             currentPlayer.game.wrongGuessesByTarget = {};
             currentPlayer.game.cluesUsed = 0;
@@ -626,12 +711,128 @@ guessPokemon(roomId, playerId, pokemonId, targetPlayerId) {
             currentPlayer.game.finished = false;
             currentPlayer.game.wrongGuesses = [];
             currentPlayer.game.totalWrongGuesses = 0;
+            currentPlayer.game.wrongGuessCooldownUntil = null;
             currentPlayer.game.revealed = false; // ⭐ remember to reset this field if it was added before
         }
 
         room.status = "choosing";
+        room.rematchRequest = null;
+    }
 
-        return room;
+    _clearRematchTimer(room) {
+        if (room.rematchRequest && room.rematchRequest.timer) {
+            clearTimeout(room.rematchRequest.timer);
+            room.rematchRequest.timer = null;
+        }
+    }
+
+    _getOpponent(roomId, playerId) {
+        const room = roomManager.getRoom(roomId);
+        if (!room) return null;
+        return room.players.find((p) => p.id !== playerId) || null;
+    }
+
+    // Player asks for a rematch. Returns:
+    //  { requested: true, opponent }            -> waiting for opponent
+    //  { alreadyRequested: true, opponent }    -> same player asked again
+    //  { mutual: true, room }                  -> opponent had already asked
+    requestRematch(roomId, playerId) {
+        const room = roomManager.getRoom(roomId);
+
+        if (!room) {
+            throw new Error("Room not found");
+        }
+
+        const player = roomManager.getPlayer(roomId, playerId);
+
+        if (!player) {
+            throw new Error("Player not found");
+        }
+
+        if (room.status !== "finished") {
+            throw new Error("Game has not finished");
+        }
+
+        const opponent = this._getOpponent(roomId, playerId);
+
+        if (!opponent || opponent.connected === false) {
+            throw new Error("Opponent has left the room");
+        }
+
+        const pending = room.rematchRequest;
+
+        if (pending) {
+            // I already asked -> idempotent
+            if (pending.from === playerId) {
+                return { alreadyRequested: true, opponent };
+            }
+            // Opponent asked first -> mutual consent, start now
+            this._clearRematchTimer(room);
+            this._resetRoomForRematch(room);
+            return { mutual: true, room };
+        }
+
+        room.rematchRequest = {
+            from: playerId,
+            fromName: player.name,
+            at: Date.now(),
+            timer: null
+        };
+
+        return { requested: true, opponent };
+    }
+
+    // Opponent answers the pending request.
+    respondRematch(roomId, playerId, accept) {
+        const room = roomManager.getRoom(roomId);
+
+        if (!room) {
+            throw new Error("Room not found");
+        }
+
+        const player = roomManager.getPlayer(roomId, playerId);
+
+        if (!player) {
+            throw new Error("Player not found");
+        }
+
+        const pending = room.rematchRequest;
+
+        if (!pending || pending.from === playerId) {
+            throw new Error("No rematch request to respond to");
+        }
+
+        const requester = roomManager.getPlayer(roomId, pending.from);
+
+        this._clearRematchTimer(room);
+        room.rematchRequest = null;
+
+        if (accept) {
+            this._resetRoomForRematch(room);
+            return { accepted: true, room, requester };
+        }
+
+        return { declined: true, byPlayer: player, requester };
+    }
+
+    // Requester takes the request back.
+    cancelRematch(roomId, playerId) {
+        const room = roomManager.getRoom(roomId);
+
+        if (!room) {
+            throw new Error("Room not found");
+        }
+
+        const pending = room.rematchRequest;
+
+        if (!pending || pending.from !== playerId) {
+            return { cancelled: false };
+        }
+
+        this._clearRematchTimer(room);
+        room.rematchRequest = null;
+
+        return { cancelled: true };
     }
 }
 

@@ -8,6 +8,7 @@ import Login from "./pages/Login";
 import Register from "./pages/Register";
 import Solo from "./pages/Solo";
 import PVP from "./pages/PVP";
+import BossRaid from "./pages/BossRaid";
 
 // @ts-expect-error The socket module is currently implemented in JavaScript.
 import socket from "./socket/socket";
@@ -51,6 +52,7 @@ function App() {
 
                 {/* Quick PVP - random matchmaking */}
                 <Route path="/pvp" element={<PVP />} />
+                <Route path="/boss-raid" element={<BossRaid />} />
 
                 {/* Page not found */}
                 <Route

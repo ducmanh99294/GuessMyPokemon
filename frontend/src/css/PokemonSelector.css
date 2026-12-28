@@ -22,7 +22,7 @@
 
 .selector-container {
     width: 100%;
-    max-width: 1060px;
+    max-width: 1240px;
 }
 
 .selector-header {
@@ -108,6 +108,111 @@
     background: #FFF3D0;
     color: #9A6B00;
     border-color: #FFC93C;
+}
+
+
+/* ===== 3 COLUMNS: PLAYERS | POKEMON | FILTER ===== */
+.selector-content {
+    display: grid;
+    grid-template-columns: 300px minmax(0, 1fr) 300px;
+    gap: 18px;
+    align-items: start;
+}
+
+.selector-side {
+    position: relative;
+    background: #FFFDF5;
+    border: 3px solid #2B3A55;
+    border-radius: 18px;
+    box-shadow: 5px 5px 0 #2B3A55;
+    padding: 18px;
+}
+
+.selector-side::before {
+    content: "";
+    position: absolute;
+    top: 8px;
+    left: 16px;
+    right: 16px;
+    height: 4px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #FFC93C, #7EC8E3, #7BC96F);
+    opacity: 0.45;
+}
+
+.selector-panel-title {
+    font-family: 'Baloo 2', cursive;
+    font-weight: 800;
+    font-size: 1rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #22304A;
+    margin-bottom: 12px;
+    text-align: center;
+}
+
+.selector-side .selector-players {
+    flex-direction: column;
+    align-items: stretch;
+    margin-bottom: 0;
+}
+
+.selector-side .selector-player-chip {
+    justify-content: flex-start;
+}
+
+.selector-side .selector-player-chip .name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.selector-pokemon {
+    min-width: 0;
+}
+
+.pokemon-list-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+}
+
+.pokemon-list-header h2 {
+    font-family: 'Baloo 2', cursive;
+    font-weight: 800;
+    font-size: 1.1rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: #22304A;
+}
+
+.pokemon-list-header span {
+    font-weight: 800;
+    font-size: 0.82rem;
+    background: #7EC8E3;
+    border: 2px solid #2B3A55;
+    border-radius: 999px;
+    padding: 2px 12px;
+    box-shadow: 2px 2px 0 #2B3A55;
+}
+
+.selector-filter {
+    min-width: 0;
+}
+
+@media (max-width: 1200px) {
+    .selector-content {
+        grid-template-columns: 280px minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 1024px) {
+    .selector-content {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }
 
 /* ===== GRID SECTION ===== */

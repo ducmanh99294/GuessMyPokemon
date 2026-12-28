@@ -542,36 +542,6 @@ function PokemonSelector({ room, onGameStarted }) {
                     </p>
                 </header>
 
-                {/* PLAYERS */}
-                <section className="selector-players">
-                    {room.players.map((player) => (
-                        <div
-                            key={player.id}
-                            className={`selector-player-chip ${
-                                player.hasSelectedPokemon
-                                    ? "ready"
-                                    : "waiting"
-                            }`}
-                        >
-                            <span className="avatar">
-                                {player.name
-                                    ?.charAt(0)
-                                    .toUpperCase()}
-                            </span>
-
-                            <span className="name">
-                                {player.name}
-                            </span>
-
-                            <span className="state">
-                                {player.hasSelectedPokemon
-                                    ? "✓ Ready"
-                                    : "Picking..."}
-                            </span>
-                        </div>
-                    ))}
-                </section>
-
                 {/* SELECTED POKEMON */}
                 {selectedPokemon && (
                     <section className="selected-bar">
@@ -607,14 +577,41 @@ function PokemonSelector({ room, onGameStarted }) {
                 {/* MAIN CONTENT */}
                 <div className="selector-content">
 
-                    {/* FILTER */}
-                    <aside className="selector-filter">
-                        <FilterPanel
-                            filters={filters}
-                            updateFilter={updateFilter}
-                            updateMultipleFilters={updateMultipleFilters}
-                            removeFilter={removeFilter}
-                        />
+                    {/* LEFT - PLAYERS */}
+                    <aside className="selector-side">
+                        <div className="selector-panel-title">
+                            Players
+                        </div>
+                {/* PLAYERS */}
+                        <section className="selector-players">
+                    {room.players.map((player) => (
+                        <div
+                            key={player.id}
+                            className={`selector-player-chip ${
+                                player.hasSelectedPokemon
+                                    ? "ready"
+                                    : "waiting"
+                            }`}
+                        >
+                            <span className="avatar">
+                                {player.name
+                                    ?.charAt(0)
+                                    .toUpperCase()}
+                            </span>
+
+                            <span className="name">
+                                {player.name}
+                            </span>
+
+                            <span className="state">
+                                {player.hasSelectedPokemon
+                                    ? "✓ Ready"
+                                    : "Picking..."}
+                            </span>
+                        </div>
+                    ))}
+                </section>
+
                     </aside>
 
                     {/* POKEMON LIST */}
@@ -665,6 +662,18 @@ function PokemonSelector({ room, onGameStarted }) {
                             </div>
                         )}
                     </main>
+
+                    {/* RIGHT - FILTER */}
+                    {/* FILTER */}
+                    <aside className="selector-filter">
+                        <FilterPanel
+                            filters={filters}
+                            updateFilter={updateFilter}
+                            updateMultipleFilters={updateMultipleFilters}
+                            removeFilter={removeFilter}
+                        />
+                    </aside>
+
                 </div>
 
                 {/* ERROR */}

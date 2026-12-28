@@ -622,6 +622,19 @@ function PokemonSelector({ room, onGameStarted }) {
                             <span>
                                 {filteredPokemon.length} Pokémon
                             </span>
+
+                            <button
+                                type="button"
+                                className="random-pokemon-btn"
+                                disabled={selecting || filteredPokemon.length === 0}
+                                onClick={() => {
+                                    const pool = filteredPokemon;
+                                    const pick = pool[Math.floor(Math.random() * pool.length)];
+                                    if (pick) selectPokemon(pick);
+                                }}
+                            >
+                                Random
+                            </button>
                         </div>
 
                         {filteredPokemon.length === 0 ? (

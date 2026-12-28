@@ -436,3 +436,11 @@
         font-size: 0.8rem;
     }
 }
+.random-pokemon-btn {
+    font: inherit; font-weight: 900; cursor: pointer;
+    background: #FFC93C; color: #2B3A55; border: 3px solid #2B3A55;
+    border-radius: 12px; padding: 8px 22px; box-shadow: 3px 3px 0 #2B3A55;
+}
+.random-pokemon-btn:hover:not(:disabled) { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 #2B3A55; }
+.random-pokemon-btn:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #2B3A55; }
+.random-pokemon-btn:disabled { opacity: .5; cursor: not-allowed; }

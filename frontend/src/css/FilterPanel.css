@@ -85,7 +85,7 @@
 /* ===== TYPE GRID ===== */
 .type-grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 8px;
 }
 
@@ -93,22 +93,23 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
-    font-size: 0.72rem;
+    gap: 4px;
+    min-width: 0;
+    font-size: 0.68rem;
     font-weight: 800;
     text-transform: uppercase;
-    letter-spacing: 0.03em;
+    letter-spacing: 0;
     background: #FFFDF5;
     color: #2B3A55;
     border: 2px solid #2B3A55;
     border-radius: 999px;
-    padding: 7px 6px;
+    padding: 7px 4px;
     transition: all 0.12s ease;
 }
 
 .type-dot {
-    width: 11px;
-    height: 11px;
+    width: 9px;
+    height: 9px;
     border-radius: 50%;
     border: 1.5px solid #2B3A55;
     flex-shrink: 0;
@@ -147,11 +148,12 @@
 /* ===== GENERATION GRID ===== */
 .generation-grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 8px;
 }
 
 .generation-grid button {
+    min-width: 0;
     font-family: 'Baloo 2', cursive;
     font-weight: 800;
     font-size: 0.85rem;
@@ -402,11 +404,12 @@
 
 .evolution-forms {
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 6px;
 }
 
 .evolution-forms button {
+    min-width: 0;
     font-family: 'Baloo 2', cursive;
     font-weight: 800;
     font-size: 0.85rem;
@@ -471,19 +474,19 @@
 
 .Special-grid {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
 }
 
 @media (max-width: 768px) {
     .type-grid {
-        grid-template-columns: repeat(3, 1fr);
+        grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 }
 
 @media (max-width: 400px) {
     .type-grid {
-        grid-template-columns: repeat(2, 1fr);
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
 
@@ -495,6 +498,7 @@
 
 /* ===== SPECIAL (Legendary / Mythical / Paradox / Mega) ===== */
 .Special-grid button {
+    min-width: 0;
     font-family: 'Baloo 2', cursive;
     font-weight: 800;
     font-size: 0.85rem;
@@ -595,11 +599,12 @@
 /* ===== REGIONAL FORM ===== */
 .regional-grid {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
 }
 
 .regional-grid button {
+    min-width: 0;
     font-family: 'Baloo 2', cursive;
     font-weight: 800;
     font-size: 0.85rem;

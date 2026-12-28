@@ -213,24 +213,23 @@ class GameManager {
             player.game.totalWrongGuesses = 0;
             player.game.wrongGuessCooldownUntil = null;
             player.game.wrongGuessesByTarget= {};
+        }
 
-            // Currently picking the next player
-            // to guess is handled in a later step.
-            const players = room.players;
+        // Legacy room-wide list: wrong guesses are tracked per
+        // player + target (wrongGuessesByTarget), never shared.
+        room.wrongGuesses = [];
 
-            for (let i = 0; i < players.length; i++) {
-                const currentPlayer = players[i];
+        // Each player guesses the next player's Pokémon.
+        const players = room.players;
 
-                const nextPlayer =
-                    players[(i + 1) % players.length];
+        for (let i = 0; i < players.length; i++) {
+            const currentPlayer = players[i];
 
-                currentPlayer.game.targetPlayerId =
-                    nextPlayer.id;
-            }
+            const nextPlayer =
+                players[(i + 1) % players.length];
 
-            room.status = "playing";
-
-            return room;
+            currentPlayer.game.targetPlayerId =
+                nextPlayer.id;
         }
 
         room.status = "playing";
@@ -324,7 +323,13 @@ class GameManager {
 
             guesses:
                 player.game.guesses,
-            wrongGuesses: room.wrongGuesses || [],
+            // Only THIS player's wrong guesses against THEIR
+            // target — another player's wrong guess says nothing
+            // about this target and must not disable a Pokémon here.
+            wrongGuesses:
+                player.game.wrongGuessesByTarget?.[
+                    player.game.targetPlayerId
+                ] || [],
             finished:
                 player.game.finished,
             
@@ -418,12 +423,20 @@ guessPokemon(roomId, playerId, pokemonId, targetPlayerId) {
 
     // ===== WRONG GUESS =====
 
-    // ⭐ Track wrongly guessed pokemon (so the frontend can disable them in the UI)
-    if (!room.wrongGuesses) {
-        room.wrongGuesses = [];
+    // ⭐ Track wrongly guessed pokemon for THIS player against
+    // THIS target only (so the frontend can disable them in the
+    // UI). A room-wide list also disabled that Pokémon for the
+    // opponent, whose target it may actually be.
+    if (!player.game.wrongGuessesByTarget) {
+        player.game.wrongGuessesByTarget = {};
     }
-    if (!room.wrongGuesses.includes(guessedPokemon.id)) {
-        room.wrongGuesses.push(guessedPokemon.id);
+    if (!player.game.wrongGuessesByTarget[resolvedTargetId]) {
+        player.game.wrongGuessesByTarget[resolvedTargetId] = [];
+    }
+    const myWrongGuesses =
+        player.game.wrongGuessesByTarget[resolvedTargetId];
+    if (!myWrongGuesses.includes(guessedPokemon.id)) {
+        myWrongGuesses.push(guessedPokemon.id);
     }
 
     // ⭐ Total wrong guesses of THIS player (regardless of target)
@@ -460,7 +473,7 @@ guessPokemon(roomId, playerId, pokemonId, targetPlayerId) {
         totalScore: player.score,
         cluesUsed: player.game.cluesUsed,
         guesses: player.game.guesses,
-        wrongGuesses: room.wrongGuesses,
+        wrongGuesses: [...myWrongGuesses],
         totalWrongGuesses: player.game.totalWrongGuesses,
         maxWrongGuesses: MAX_WRONG_GUESSES,
         cooldownSeconds: WRONG_GUESS_COOLDOWN_MS / 1000,
@@ -694,6 +707,7 @@ guessPokemon(roomId, playerId, pokemonId, targetPlayerId) {
                 excludeType: [],
                 excludeGeneration: [],
                 hasEvolution: null,
+                mega: null,
                 evolutionForms: null,
                 effective: [],
                 noEffect: [],
@@ -715,6 +729,9 @@ guessPokemon(roomId, playerId, pokemonId, targetPlayerId) {
             currentPlayer.game.revealed = false; // ⭐ remember to reset this field if it was added before
         }
 
+        // Clear the legacy room-wide list too, or last game's
+        // wrong guesses stay disabled in the rematch.
+        room.wrongGuesses = [];
         room.status = "choosing";
         room.rematchRequest = null;
     }

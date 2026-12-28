@@ -468,7 +468,18 @@ useEffect(() => {
             if (!prev) return prev;
             return {
                 ...prev,
-                wrongGuesses: wrongGuesses || prev.wrongGuesses,
+                // wrongGuesses in the broadcast is the GUESSER's
+                // list against THEIR target. Only adopt it when
+                // that guesser is me guessing my own target, and
+                // never on a correct guess (the server sends []
+                // then, which used to clear all my wrong marks).
+                wrongGuesses:
+                    !correct &&
+                    playerId === myPlayerId &&
+                    targetPlayerId === prev.targetPlayerId &&
+                    Array.isArray(wrongGuesses)
+                        ? wrongGuesses
+                        : prev.wrongGuesses,
                 players: prev.players.map((p) => {
                     if (p.id === playerId && correct) {
                         return { ...p, score: totalScore };

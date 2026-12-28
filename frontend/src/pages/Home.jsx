@@ -386,6 +386,7 @@ function Home() {
         { num: 2, icon: "/pvp.png", title: "Quick PVP Battle", desc: "Face off against other players", cls: "adv-2", action: () => navigate("/pvp") },
         { num: 3, icon: "/create.png", title: "Create Room", desc: "Invite friends to play", cls: "adv-3", action: () => scrollToId("createCard") },
         { num: 4, icon: "/join.png", title: "Join Room", desc: "Enter a room code to join", cls: "adv-4", action: () => scrollToId("joinCard") },
+        { num: 5, icon: "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/6.png", title: "Boss Raid", desc: "Team up with AI and guess the silhouette boss", cls: "adv-5", action: () => navigate("/boss-raid") },
     ];
 
     const journeySteps = [

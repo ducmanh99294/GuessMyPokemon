@@ -767,6 +767,17 @@ return (
 
 
     <div className="panel-title" style={{ marginTop: "16px" }}>
+        Notes
+    </div>
+    <textarea
+        className="notes-textarea"
+        value={notes}
+        onChange={handleNotesChange}
+        placeholder="Notes..."
+        rows={5}
+    />    
+
+    <div className="panel-title" style={{ marginTop: "16px" }}>
             Your Pokémon
     </div>
     {gameState.myPokemon ? (
@@ -817,16 +828,6 @@ return (
         <p className="player-status">No Pokémon data.</p>
     )}
 
-    <div className="panel-title" style={{ marginTop: "16px" }}>
-        Notes
-    </div>
-    <textarea
-        className="notes-textarea"
-        value={notes}
-        onChange={handleNotesChange}
-        placeholder="Notes..."
-        rows={5}
-    />    
 </div>
 
     {/* =================================================

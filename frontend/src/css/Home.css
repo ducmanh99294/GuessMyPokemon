@@ -745,6 +745,7 @@
 .adv-2 { background: #F8D7D0; transform: rotate(0.7deg); }
 .adv-3 { background: #FDE9A8; transform: rotate(0.6deg); }
 .adv-4 { background: #D3EFD3; transform: rotate(-0.6deg); }
+.adv-5 { background: #E7D9F7; transform: rotate(0.5deg); grid-column: span 2; }
 
 .adv-text {
     display: flex;

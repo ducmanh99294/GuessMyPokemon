@@ -1,0 +1,64 @@
+.bossraid-page {
+    min-height: 100vh;
+    background: #FDF3DC;
+    color: #2B3A55;
+    font-family: 'Nunito', sans-serif;
+    padding: 22px 16px 40px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+}
+.bossraid-head { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; justify-content: center; }
+.bossraid-head h1 { font-family: 'Baloo 2', cursive; font-size: 2.2rem; margin: 0; }
+.bossraid-back { font-weight: 900; color: #2B3A55; text-decoration: none; }
+.bossraid-tag { font-weight: 800; color: #5A6B8C; }
+.bossraid-controls { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.bossraid-chip {
+    background: #FFFDF5; border: 3px solid #2B3A55; border-radius: 999px;
+    padding: 6px 14px; box-shadow: 3px 3px 0 #2B3A55; font-size: 14px; font-weight: 800;
+    display: inline-flex; align-items: center; gap: 6px;
+}
+.bossraid-diff {
+    font: inherit; font-weight: 900; border: 2px solid #2B3A55; border-radius: 999px;
+    background: #FFC93C; color: #2B3A55; padding: 2px 10px; cursor: pointer;
+}
+.bossraid-diff.active { background: #8FD07A; }
+.bossraid-pick { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; max-width: 1020px; }
+.bossraid-card {
+    font: inherit; background: #FFFDF5; border: 3px solid #2B3A55; border-radius: 14px;
+    padding: 8px 10px; cursor: pointer; text-align: center; font-weight: 900; color: #2B3A55;
+    box-shadow: 3px 3px 0 #2B3A55; display: flex; flex-direction: column; align-items: center;
+}
+.bossraid-card:hover { background: #FFE9A8; transform: translate(-1px, -1px); }
+.bossraid-card img { width: 64px; height: 64px; image-rendering: pixelated; }
+.bossraid-card small { color: #5A6B8C; text-transform: capitalize; }
+.bossraid-arena { width: 960px; max-width: 96vw; }
+.bossraid-arena canvas {
+    width: 100%; display: block; background: #FFF6DE;
+    border: 4px solid #2B3A55; border-radius: 18px;
+    box-shadow: 6px 6px 0 #2B3A55; cursor: crosshair;
+}
+.bossraid-guessbar { display: flex; gap: 10px; align-items: flex-start; flex-wrap: wrap; justify-content: center; }
+.bossraid-guesswrap { position: relative; }
+.bossraid-guesswrap input {
+    font: inherit; font-weight: 700; padding: 10px 14px; width: 260px;
+    border: 3px solid #2B3A55; border-radius: 12px; background: #FFFDF5; color: #2B3A55;
+}
+.bossraid-suggest {
+    position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 5;
+    background: #FFFDF5; border: 3px solid #2B3A55; border-radius: 12px;
+    box-shadow: 4px 4px 0 #2B3A55; overflow: hidden; display: flex; flex-direction: column;
+}
+.bossraid-suggest button {
+    font: inherit; font-weight: 800; text-align: left; background: none; border: none;
+    padding: 8px 14px; cursor: pointer; color: #2B3A55;
+}
+.bossraid-suggest button:hover { background: #FFE9A8; }
+.bossraid-guessbtn {
+    font: inherit; font-weight: 900; padding: 10px 18px;
+    border: 3px solid #2B3A55; border-radius: 12px; background: #FFC93C;
+    color: #2B3A55; cursor: pointer; box-shadow: 3px 3px 0 #2B3A55;
+}
+.bossraid-guessbtn:disabled { opacity: .45; cursor: not-allowed; }
+.bossraid-msg { min-height: 24px; font-weight: 900; text-align: center; max-width: 860px; }

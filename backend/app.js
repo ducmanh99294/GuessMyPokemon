@@ -17,6 +17,7 @@ const setupSoloSocket = require("./socket/soloSocket");
 const setupPvpSocket = require("./socket/pvpSocket");
 
 const pokemonRoutes = require("./routes/pokemonRoutes");
+const authRoutes = require("./routes/authRoutes");
 const pokemonService = require("./services/pokemonService");
 const { createLeaderboardRouter } = require("./routes/leaderboardRoutes");
 const { connectMongo } = require("./db/mongo");
@@ -79,6 +80,7 @@ app.get("/api/health", (req, res) => {
 // ================================
 
 app.use("/api/pokemon", pokemonRoutes);
+app.use("/api/auth", authRoutes);
 app.use("/api/daily/leaderboard", createLeaderboardRouter("daily"));
 app.use("/api/pvp/leaderboard", createLeaderboardRouter("pvp"));
 

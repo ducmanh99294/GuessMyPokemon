@@ -1351,3 +1351,14 @@
 }
 .adventure-card.adv-soon { opacity: .55; filter: grayscale(.7); cursor: not-allowed; }
 .adventure-card.adv-soon:hover { transform: none; }
+/* Coc Coc deployed fix: force adventure card text visible even if the
+   webfont is blocked or an old cached stylesheet wins */
+.adventure-card .adv-text { display: flex; flex-direction: column; gap: 4px; opacity: 1 !important; visibility: visible !important; }
+.adventure-card .adv-num,
+.adventure-card .adv-title,
+.adventure-card .adv-desc {
+    opacity: 1 !important; visibility: visible !important;
+    -webkit-text-fill-color: currentColor;
+}
+.adventure-card .adv-title { color: #22304A !important; font-family: 'Baloo 2', 'Nunito', Arial, sans-serif; }
+.adventure-card .adv-desc { color: #3D4C6D !important; font-family: 'Nunito', Arial, sans-serif; }

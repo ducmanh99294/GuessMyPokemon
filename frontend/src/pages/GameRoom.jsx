@@ -729,12 +729,6 @@ return (
 
                             {player.name}
 
-                            {player.id ===
-                                gameState.targetPlayerId && (
-                                <span className="target-badge">
-                                    TARGET
-                                </span>
-                            )}
 
                         </div>
 

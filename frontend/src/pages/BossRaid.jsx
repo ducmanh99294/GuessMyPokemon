@@ -141,7 +141,7 @@ export default function BossRaid() {
                     eff === 0 ? "No effect!" : eff >= 2 ? "Super effective!" : eff < 1 ? "Not very effective..." : "",
                     "#B33730");
             }
-            const dealt = amount * eff * (1 - E.shield) * (from && from.isPlayer ? E.dmgBonus : 1);
+            const dealt = amount * eff * (1 - E.shield) * E.dmgBonus;
             E.boss.hp -= dealt;
             if (dealt >= 1) floater(E.boss.x + (Math.random() * 70 - 35), E.boss.y - 70,
                 Math.round(dealt), eff >= 2 ? "#E8554E" : "#2B3A55");
@@ -174,7 +174,7 @@ export default function BossRaid() {
             if (!val) { setMsg("Type the Pokémon name you guess first."); return; }
             if (val === BOSS.name) {
                 E.revealed = true; E.shield = 0; E.dmgBonus = 1.3;
-                setMsg(`CORRECT! The boss is ${BOSS.label}! Shield broken, you deal +30% damage!`);
+                setMsg(`CORRECT! The boss is ${BOSS.label}! Shield broken, your team deals +30% damage!`);
                 floater(E.boss.x, E.boss.y - 110, BOSS.label.toUpperCase() + "!", "#E8930C");
             } else {
                 E.wrongGuesses++; E.guessCooldownUntil = now + 20; E.boss.enrageT = 20;
@@ -669,7 +669,7 @@ export default function BossRaid() {
 
             <div className="bossraid-guessbar">
                 <div className="bossraid-guesswrap">
-                    <input value={guess} placeholder="Guess the boss... (e.g. Charizard)"
+                    <input value={guess} placeholder="Guess the boss... (type a Pokémon name)"
                         onChange={(e) => setGuess(e.target.value)}
                         onKeyDown={(e) => {
                             if (e.key === "Enter") {

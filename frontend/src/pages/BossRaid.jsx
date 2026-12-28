@@ -9,6 +9,8 @@ import "../css/BossRaid.css";
 const W = 960, H = 600;
 const SPRITE = (id) =>
     `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${id}.png`;
+const SPRITE_BACK = (id) =>
+    `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/back/${id}.png`;
 
 const ROSTER = [
     { id: 25, name: "Pikachu", types: ["electric"], hp: 170, dmg: 16, speed: 285 },
@@ -58,11 +60,17 @@ export default function BossRaid() {
         const cvs = canvasRef.current;
         const ctx = cvs.getContext("2d");
         const images = {};
-        const img = (id) => {
-            if (!images[id]) { const i = new Image(); i.src = SPRITE(id); images[id] = i; }
-            return images[id];
+        const img = (id, back) => {
+            const key = back ? id + "b" : id;
+            if (!images[key]) {
+                const i = new Image();
+                i.src = back ? SPRITE_BACK(id) : SPRITE(id);
+                images[key] = i;
+            }
+            return images[key];
         };
-        ROSTER.forEach((p) => img(p.id)); img(BOSS.id); img(4);
+        ROSTER.forEach((p) => { img(p.id); img(p.id, true); });
+        img(BOSS.id); img(BOSS.id, true); img(4); img(4, true);
 
         const E = {
             running: false, over: false, elapsed: 0, difficulty: 1,
@@ -78,7 +86,7 @@ export default function BossRaid() {
         const makeUnit = (def, x, y, isPlayer) => ({
             ...def, x, y, r: 26, hp: def.hp, maxHp: def.hp, isPlayer,
             fireCd: 0, qCd: 0, dashCd: 0, dashT: 0, invuln: 0,
-            alive: true, reviveT: 0, aiT: Math.random() * 2, tx: x, ty: y, face: 1,
+            alive: true, reviveT: 0, aiT: Math.random() * 2, tx: x, ty: y, face: 1, dirY: 1, atkT: 0, bobSeed: Math.random() * 7,
         });
         const floater = (x, y, text, color) => E.floaters.push({ x, y, text, color, t: 1 });
 
@@ -109,6 +117,7 @@ export default function BossRaid() {
                 vx: Math.cos(a) * 90 + (Math.random() - .5) * 70,
                 vy: Math.sin(a) * 90 + (Math.random() - .5) * 70,
                 r: 3.5, t: .16, color: TYPE_COLOR[type] });
+            u.atkT = .18; u.dirY = Math.sin(a) < -.35 ? -1 : 1;
             if (u.isPlayer) { u.x -= Math.cos(a) * 1.6; u.y -= Math.sin(a) * 1.6; }
         }
         function useQ(u, tx, ty) {
@@ -120,6 +129,7 @@ export default function BossRaid() {
                 E.bullets.push({ x: u.x, y: u.y - 6, vx: Math.cos(a) * 620, vy: Math.sin(a) * 620,
                     r: 11, dmg: u.dmg * 1.7, type: u.types[u.types.length - 1], from: u, life: 1.1, skill: true });
             }
+            u.atkT = .3;
             floater(u.x, u.y - 46, "Q!", "#E8930C");
         }
         function tryDash(u) {
@@ -205,6 +215,7 @@ export default function BossRaid() {
                 const dy = (E.keys.s || E.keys.arrowdown ? 1 : 0) - (E.keys.w || E.keys.arrowup ? 1 : 0);
                 if (dx || dy) moveUnit(E.player, dx, dy, dt);
                 E.player.face = E.mouse.x >= E.player.x ? 1 : -1;
+                E.player.dirY = E.mouse.y < E.player.y - 30 ? -1 : 1;
                 E.player.fireCd -= dt;
                 if (E.mouse.down && E.player.fireCd <= 0) {
                     shoot(E.player, E.mouse.x, E.mouse.y); E.player.fireCd = .24;
@@ -227,6 +238,7 @@ export default function BossRaid() {
                     if (Math.hypot(a.tx - a.x, a.ty - a.y) > 14) moveUnit(a, a.tx - a.x, a.ty - a.y, dt);
                 }
                 a.face = boss.x >= a.x ? 1 : -1;
+                a.dirY = boss.y < a.y - 30 ? -1 : 1;
                 a.fireCd -= dt;
                 if (a.fireCd <= 0) {
                     shoot(a, boss.x + (Math.random() * 50 - 25), boss.y + (Math.random() * 40 - 20));
@@ -235,7 +247,7 @@ export default function BossRaid() {
                 if (a.qCd <= 0 && Math.random() < dt * .14) useQ(a, boss.x, boss.y);
             }
             for (const u of team) {
-                u.qCd -= dt; u.dashCd -= dt; u.dashT -= dt; u.invuln -= dt;
+                u.qCd -= dt; u.dashCd -= dt; u.dashT -= dt; u.invuln -= dt; u.atkT -= dt;
                 if (!u.alive) {
                     u.reviveT -= dt;
                     if (u.reviveT <= 0 && team.some((t) => t.alive)) {
@@ -343,8 +355,8 @@ export default function BossRaid() {
 
         const off = document.createElement("canvas");
         off.width = off.height = 160;
-        function drawSprite(id, x, y, size, flip, silhouette) {
-            const im = img(id);
+        function drawSprite(id, x, y, size, flip, silhouette, back) {
+            const im = img(id, back && !silhouette);
             ctx.save(); ctx.translate(x, y); if (flip) ctx.scale(-1, 1);
             ctx.fillStyle = "rgba(43,58,85,.18)";
             ctx.beginPath(); ctx.ellipse(0, size * .42, size * .34, size * .12, 0, 0, 7); ctx.fill();
@@ -536,10 +548,11 @@ export default function BossRaid() {
                 ctx.beginPath(); ctx.arc(t.x, t.y, t.r * (1 - t.t), 0, 7); ctx.fill();
             }
             for (const m of E.minions) {
-                drawSprite(4, m.x, m.y, 58, false, false);
+                drawSprite(4, m.x, m.y + Math.sin(E.elapsed * 4 + m.x) * 2, 58, false, false, false);
                 bar(m.x, m.y - 42, 52, 7, m.hp / m.maxHp, "#E8554E");
             }
-            drawSprite(BOSS.id, boss.x, boss.y, 190, false, !E.revealed);
+            const bossBob = Math.sin(E.elapsed * 2.2) * 5;
+            drawSprite(BOSS.id, boss.x, boss.y + bossBob, 190, false, !E.revealed, false);
             ctx.fillStyle = "#2B3A55"; ctx.font = "900 17px Nunito, sans-serif"; ctx.textAlign = "center";
             ctx.fillText(E.revealed ? BOSS.label + (boss.phase === 2 ? " — PHASE 2" : "") : "??? BOSS ???",
                 boss.x, boss.y - 104);
@@ -552,7 +565,9 @@ export default function BossRaid() {
                     continue;
                 }
                 if (u.invuln > 0 && Math.floor(E.elapsed * 14) % 2) ctx.globalAlpha = .45;
-                drawSprite(u.id, u.x, u.y, 76, u.face < 0, false);
+                const idleBob = Math.sin(E.elapsed * 3.4 + u.bobSeed) * 2.6;
+                const atkScale = u.atkT > 0 ? 1 + (u.atkT / .18) * .12 : 1;
+                drawSprite(u.id, u.x, u.y + idleBob, 76 * atkScale, u.face < 0, false, u.dirY < 0);
                 ctx.globalAlpha = 1;
                 ctx.fillStyle = "#2B3A55"; ctx.font = "900 13px Nunito, sans-serif"; ctx.textAlign = "center";
                 ctx.fillText(u.isPlayer ? `${u.name} (you)` : u.name, u.x, u.y - 48);

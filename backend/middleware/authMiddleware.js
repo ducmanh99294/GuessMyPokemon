@@ -21,7 +21,8 @@ if (!process.env.JWT_SECRET) {
 
 function signToken(user) {
     return jwt.sign(
-        { sub: user.id, email: user.email },
+        // Mongo docs carry the id in _id, JSON-fallback users in id.
+        { sub: user.id || user._id, email: user.email },
         JWT_SECRET,
         { expiresIn: JWT_EXPIRES_IN }
     );

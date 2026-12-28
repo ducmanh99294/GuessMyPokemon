@@ -1349,3 +1349,5 @@
 
     .home-footer { justify-content: center; text-align: center; }
 }
+.adventure-card.adv-soon { opacity: .55; filter: grayscale(.7); cursor: not-allowed; }
+.adventure-card.adv-soon:hover { transform: none; }
